@@ -1,0 +1,40 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          for f in *.zip; do
+            unzip -o "$f"
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Fix debug signing
+        run: |
+          sed -i 's/getByName("debugConfig")/getByName("debug")/g; s/findByName("debugConfig")/getByName("debug")/g; s/named("debugConfig")/named("debug")/g; s/\["debugConfig"\]/["debug"]/g; s/signingConfig = debugConfig/signingConfig = signingConfigs.getByName("debug")/g' app/build.gradle.kts
+          rm -f debug.keystore
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hisab-App-APK
+          path: app/build/outputs/apk/debug/*.apk
